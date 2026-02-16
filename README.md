@@ -80,7 +80,6 @@ function getAllPrompts() external view returns (uint256[] memory, Prompt[] memor
 - **Sell & Share**: List and monetize your top AI prompts.
 - **Interactive Chat**: Use our AI chatbox to get prompt recommendations and marketplace insights.
 - **Responsive UI**: Built with Next.js, React, and Tailwind CSS for a seamless experience.
-- **API Integration**: Easy integration with your applications via our RESTful API endpoints.
 
 ## 🛠️ Categories
 
@@ -94,17 +93,14 @@ function getAllPrompts() external view returns (uint256[] memory, Prompt[] memor
 ## Tech Stack
 
 - **Frontend**: Next.js, React, Tailwind CSS
-- **Backend**: FastAPI (for API endpoints)
 - **AI Integration**: Google Gemini AI API
 - **Authentication**: Wallet Connect for blockchain integration
-- **Server**: Uvicorn as the ASGI server
 - **Blockchain**: Avalanche Blockchain 
 - **Smart Contracts**: Solidity with OpenZeppelin libraries
 - **Web3 Integration**: Ethers.js, Wagmi, RainbowKit
 
 ## Prerequisites
 
-- Python 3.12.0
 - Secret AI API Key
 - Node.js 18+ and npm
 - Web browser with wallet extension (for blockchain features)
@@ -114,45 +110,19 @@ function getAllPrompts() external view returns (uint256[] memory, Prompt[] memor
 
 ### Clone the Repository:
 ```sh
-git clone https://github.com/obiajulu-gif/PromptHash
-cd PromptHash
-```
-
-### Create a Virtual Environment:
-```sh
-python -m venv venv
-```
-
-#### On Windows:
-```sh
-venv\Scripts\activate
-```
-
-#### On Linux/Mac:
-```sh
-source venv/bin/activate
+git clone https://github.com/OkeyAmy/prompthash_drips
+cd prompt-hash
 ```
 
 ### Install Dependencies:
 ```sh
-pip install -r requirements.txt
 npm install
 ```
 
 ### Set Environment Variables:
-#### Windows PowerShell:
+Create a `.env` file in the root directory with the following:
 ```sh
-$env:SECRET_AI_API_KEY="your_api_key_here"
-```
-
-#### Windows CMD:
-```sh
-set SECRET_AI_API_KEY=your_api_key_here
-```
-
-#### Linux/Mac:
-```sh
-export SECRET_AI_API_KEY="your_api_key_here"
+SECRET_AI_API_KEY=your_api_key_here
 ```
 
 ## Running the Application
@@ -162,94 +132,17 @@ export SECRET_AI_API_KEY="your_api_key_here"
 npm run dev
 ```
 
-### Start the API:
-```sh
-uvicorn app.main:app --reload
-```
-
-The application will be available at [http://localhost:3000](http://localhost:3000) and the API at [http://localhost:8000](http://localhost:8000).
+The application will be available at [http://localhost:3000](http://localhost:3000).
 
 ## API Documentation
 
-- **Swagger UI**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **ReDoc**: [http://localhost:8000/redoc](http://localhost:8000/redoc)
+The API is deployed at: **https://secret-ai-gateway.onrender.com**
 
-## API Endpoints
-
-### Models
-#### `GET /api/models`
-Retrieves available AI models.
-
-### Chat
-#### `GET /api/chat`
-Chat with an AI model.
-
-**Parameters:**
-- `prompt`: The user's question or prompt.
-- `model` (Optional): The AI model to use.
-
-### Prompt Improvement
-#### `POST /api/improve-prompt`
-Analyze and improve a provided prompt.
-
-**Body:**
-- `prompt`: The prompt text to improve.
-
-### Health Check
-#### `GET /api/health`
-Check the health status of the API.
-
-## Usage Examples
-
-### Chat with AI Model
-```python
-import requests
-
-API_KEY = "your_api_key_here"
-BASE_URL = "http://localhost:8000"
-headers = {
-    "X-API-Key": API_KEY
-}
-
-response = requests.get(
-    f"{BASE_URL}/api/chat",
-    params={
-        "prompt": "Explain the benefits of Secret Network for AI applications",
-        "model": "deepseek-r1:70b"
-    },
-    headers=headers
-)
-
-print(response.json())
-```
-
-### Improve a Prompt
-```python
-import requests
-
-API_KEY = "your_api_key_here"
-BASE_URL = "http://localhost:8000"
-headers = {
-    "X-API-Key": API_KEY,
-    "Content-Type": "application/json"
-}
-
-data = {
-    "prompt": "Create an image of a futuristic city"
-}
-
-response = requests.post(
-    f"{BASE_URL}/api/improve-prompt",
-    json=data,
-    headers=headers
-)
-
-print(response.json())
-```
+To view all available routes, visit: **https://secret-ai-gateway.onrender.com/docs**
 
 ## Project Structure
 ```
-PromptHash/
+prompt-hash/
 ├── src/
 │   ├── web3/           # Smart contract ABI and configuration
 │   │   ├── PromptHash.sol    # Solidity smart contract
@@ -259,22 +152,13 @@ PromptHash/
 │   ├── hooks/          # Custom React hooks
 │   ├── lib/            # Utility functions and API calls
 │   └── app/            # Next.js app router pages
-├── app/                # FastAPI backend
-│   ├── __init__.py
-│   ├── config.py         # Application configuration
-│   ├── main.py           # Application entry point
-│   ├── models.py         # Pydantic models
-│   ├── security.py       # API security mechanisms
-│   └── routers/          # API route handlers
-├── requirements.txt      # Python dependencies
+├── api/                # FastAPI backend (local development)
 ├── package.json         # Node.js dependencies
 └── README.md             # Project documentation
 ```
 
 ## Dependencies
 Key dependencies include:
-- **FastAPI**: Fast web framework for building APIs.
-- **Uvicorn**: ASGI server for running the API.
 - **React, Next.js & Tailwind CSS**: For a responsive and intuitive frontend.
 - **Lucide**: Icon library for UI components.
 - **Ethers.js**: Ethereum library for smart contract interaction.
@@ -282,7 +166,7 @@ Key dependencies include:
 - **RainbowKit**: Wallet connection UI components.
 - **OpenZeppelin**: Secure smart contract libraries.
 
-For a complete list, refer to the `requirements.txt` and `package.json` files.
+For a complete list, refer to the `package.json` file.
 
 ## Why Avalanche?
 
