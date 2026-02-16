@@ -13,6 +13,9 @@
 # api
 api/
 
+# python
+requirements.txt
+
 # debug
 npm-debug.log*
 yarn-debug.log*
