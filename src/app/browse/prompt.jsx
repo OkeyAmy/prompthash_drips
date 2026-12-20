@@ -8,7 +8,7 @@ export const codingPrompts = [
 		price: 0.05,
 		category: "Coding",
 		rating: 4.7,
-		seller: "CodeMaster.Atom",
+		seller: "CodeMaster.xlm",
 	},
 	{
 		id: 2,
@@ -19,7 +19,7 @@ export const codingPrompts = [
 		price: 0.1,
 		category: "Coding",
 		rating: 4.8,
-		seller: "DebugPro.Atom",
+		seller: "DebugPro.xlm",
 	},
 	{
 		id: 3,
@@ -30,7 +30,7 @@ export const codingPrompts = [
 		price: 0.12,
 		category: "Coding",
 		rating: 4.6,
-		seller: "AlgoGenius.Atom",
+		seller: "AlgoGenius.xlm",
 	},
 	{
 		id: 4,
@@ -41,7 +41,7 @@ export const codingPrompts = [
 		price: 0.08,
 		category: "Coding",
 		rating: 4.5,
-		seller: "APIMaker.Atom",
+		seller: "APIMaker.xlm",
 	},
 	{
 		id: 5,
@@ -52,7 +52,7 @@ export const codingPrompts = [
 		price: 0.15,
 		category: "Coding",
 		rating: 4.9,
-		seller: "UIWizard.Atom",
+		seller: "UIWizard.xlm",
 	},
 	{
 		id: 6,
@@ -63,7 +63,7 @@ export const codingPrompts = [
 		price: 0.2,
 		category: "Coding",
 		rating: 4.8,
-		seller: "BackendGuru.Atom",
+		seller: "BackendGuru.xlm",
 	},
 	{
 		id: 7,
@@ -74,7 +74,7 @@ export const codingPrompts = [
 		price: 0.18,
 		category: "Coding",
 		rating: 4.7,
-		seller: "StackHero.Atom",
+		seller: "StackHero.xlm",
 	},
 	{
 		id: 8,
@@ -85,7 +85,7 @@ export const codingPrompts = [
 		price: 0.09,
 		category: "Coding",
 		rating: 4.4,
-		seller: "CleanCode.Atom",
+		seller: "CleanCode.xlm",
 	},
 	{
 		id: 9,
@@ -96,7 +96,7 @@ export const codingPrompts = [
 		price: 0.11,
 		category: "Coding",
 		rating: 4.6,
-		seller: "TestPro.Atom",
+		seller: "TestPro.xlm",
 	},
 	{
 		id: 10,
@@ -107,7 +107,7 @@ export const codingPrompts = [
 		price: 0.14,
 		category: "Coding",
 		rating: 4.8,
-		seller: "Speedy.Atom",
+		seller: "Speedy.xlm",
 	},
 ];
 export const marketingPrompts = [
@@ -120,7 +120,7 @@ export const marketingPrompts = [
 		price: 0.12,
 		category: "Marketing",
 		rating: 4.7,
-		seller: "AdWizard.Atom",
+		seller: "AdWizard.xlm",
 	},
 	{
 		id: 12,
@@ -131,7 +131,7 @@ export const marketingPrompts = [
 		price: 0.1,
 		category: "Marketing",
 		rating: 4.8,
-		seller: "MailMaster.Atom",
+		seller: "MailMaster.xlm",
 	},
 	{
 		id: 13,
@@ -142,7 +142,7 @@ export const marketingPrompts = [
 		price: 0.09,
 		category: "Marketing",
 		rating: 4.6,
-		seller: "SEOGuru.Atom",
+		seller: "SEOGuru.xlm",
 	},
 	{
 		id: 14,
@@ -153,7 +153,7 @@ export const marketingPrompts = [
 		price: 0.15,
 		category: "Marketing",
 		rating: 4.8,
-		seller: "CampaignPro.Atom",
+		seller: "CampaignPro.xlm",
 	},
 	{
 		id: 15,
@@ -164,7 +164,7 @@ export const marketingPrompts = [
 		price: 0.13,
 		category: "Marketing",
 		rating: 4.7,
-		seller: "VoiceCraft.Atom",
+		seller: "VoiceCraft.xlm",
 	},
 ];
 
@@ -178,7 +178,7 @@ export const creativeWritingPrompts = [
 		price: 0.1,
 		category: "Creative Writing",
 		rating: 4.8,
-		seller: "Alice.Atom",
+		seller: "Alice.xlm",
 	},
 	{
 		id: 22,
@@ -189,7 +189,7 @@ export const creativeWritingPrompts = [
 		price: 0.09,
 		category: "Creative Writing",
 		rating: 4.7,
-		seller: "VerseMaster.Atom",
+		seller: "VerseMaster.xlm",
 	},
 	{
 		id: 23,
@@ -200,7 +200,7 @@ export const creativeWritingPrompts = [
 		price: 0.12,
 		category: "Creative Writing",
 		rating: 4.6,
-		seller: "ScriptWizard.Atom",
+		seller: "ScriptWizard.xlm",
 	},
 	{
 		id: 24,
@@ -211,7 +211,7 @@ export const creativeWritingPrompts = [
 		price: 0.11,
 		category: "Creative Writing",
 		rating: 4.7,
-		seller: "CharacterPro.Atom",
+		seller: "CharacterPro.xlm",
 	},
 ];
 
@@ -225,7 +225,7 @@ export const businessPrompts = [
 		price: 0.2,
 		category: "Business",
 		rating: 4.9,
-		seller: "BizIntel.Atom",
+		seller: "BizIntel.xlm",
 	},
 	{
 		id: 32,
@@ -236,7 +236,7 @@ export const businessPrompts = [
 		price: 0.15,
 		category: "Business",
 		rating: 4.7,
-		seller: "MarketGuru.Atom",
+		seller: "MarketGuru.xlm",
 	},
 	{
 		id: 33,
@@ -247,7 +247,7 @@ export const businessPrompts = [
 		price: 0.25,
 		category: "Business",
 		rating: 4.8,
-		seller: "FinancePro.Atom",
+		seller: "FinancePro.xlm",
 	},
 	{
 		id: 34,
@@ -258,7 +258,7 @@ export const businessPrompts = [
 		price: 0.18,
 		category: "Business",
 		rating: 4.6,
-		seller: "OpsExpert.Atom",
+		seller: "OpsExpert.xlm",
 	},
 	{
 		id: 35,
@@ -269,7 +269,7 @@ export const businessPrompts = [
 		price: 0.2,
 		category: "Business",
 		rating: 4.7,
-		seller: "RiskMaster.Atom",
+		seller: "RiskMaster.xlm",
 	},
 	{
 		id: 36,
@@ -280,6 +280,6 @@ export const businessPrompts = [
 		price: 0.23,
 		category: "Business",
 		rating: 4.8,
-		seller: "PitchPro.Atom",
+		seller: "PitchPro.xlm",
 	},
 ];

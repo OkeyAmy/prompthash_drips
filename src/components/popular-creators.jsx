@@ -5,7 +5,7 @@ import { Badge } from "./ui/badge";
 const creators = [
 	{
 		id: 1,
-		name: "Alex.Atom",
+		name: "Alex.xlm",
 		prompts: 24,
 		followers: "5.2K",
 		image: "/images/alex.sol.png",

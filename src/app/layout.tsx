@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Provider } from "Provider";
+import { StellarProvider } from "@/components/StellarProvider";
 import { ThemeProvider } from "@/components/theme-provider";
 
 export const metadata: Metadata = {
-  title: "Prompt Hash",
+  title: "PromptHash — Stellar AI Prompt Marketplace",
   description:
-    "Explore the best prompts from top creators. Generate images, text & code with ease.",
+    "Explore, create, and trade AI prompts on Stellar Soroban with instant XLM settlement.",
   icons: "/images/logo.png",
   openGraph: {
-    title: "Prompt Hash",
+    title: "PromptHash — Stellar AI Prompt Marketplace",
     description:
-      "Explore a curated collection of top creator prompts for images, text & code generation.",
+      "Explore a curated collection of top creator AI prompts settled on Stellar Soroban.",
     url: "https://prompthash.example.com",
-    siteName: "Prompt Hash",
+    siteName: "PromptHash",
     locale: "en_US",
     type: "website",
   },
@@ -31,13 +31,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <Provider>
       <body className="min-h-screen bg-gray-950 antialiased selection:bg-primary/20 selection:text-white">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
-          {children}
-        </ThemeProvider>
+        <StellarProvider>
+          <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+            {children}
+          </ThemeProvider>
+        </StellarProvider>
       </body>
-      </Provider>
     </html>
   );
 }

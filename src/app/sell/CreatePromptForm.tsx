@@ -1,8 +1,16 @@
-import { useState, ChangeEvent, FormEvent, useEffect } from "react";
+"use client";
+
+import { useState, ChangeEvent, FormEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, DollarSign, Wand2, Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  Coins,
+  ExternalLink,
+  Wand2,
+  Loader2,
+} from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -10,10 +18,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAccount, useWaitForTransactionReceipt } from "wagmi";
-import { useWriteContract } from "wagmi";
-import { contractAddress, ABI } from "@/web3/PromptHash";
-import { improvePromptText } from "@/lib/api";
+import { useStellarWallet } from "@/components/StellarProvider";
+import { createPromptOnChain, getTxExplorerUrl } from "@/lib/stellar";
+import { improvePrompt } from "@/lib/api";
 
 interface FormData {
   image: string;
@@ -25,41 +32,26 @@ interface FormData {
 }
 
 export function CreatePromptForm() {
-  const { address } = useAccount();
-  const [submitted, setSubmitted] = useState(false);
-
-  const {
-    data: hash,
-    isPending: isContractPending,
-    writeContract,
-    error: contractError,
-  } = useWriteContract();
-
-  // Wait for transaction confirmation
-  const {
-    isLoading: isConfirming,
-    isSuccess: isConfirmed,
-    error: confirmError,
-  } = useWaitForTransactionReceipt({
-    hash,
-  });
+  const { address, isDemoMode, network, connect } = useStellarWallet();
 
   const [formData, setFormData] = useState<FormData>({
     image: "",
     title: "",
     content: "",
     category: "",
-    price: "3",
-    rating: "3",
+    price: "15",
+    rating: "5",
   });
 
   const [errors, setErrors] = useState<{ [key: string]: string | null }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDatabaseSaving, setIsDatabaseSaving] = useState(false);
   const [isImproving, setIsImproving] = useState(false);
-  const [transactionStep, setTransactionStep] = useState<'idle' | 'blockchain' | 'database' | 'complete'>('idle');
+  const [txHash, setTxHash] = useState<string | null>(null);
+  const [transactionStep, setTransactionStep] = useState<
+    "idle" | "soroban" | "database" | "complete" | "error"
+  >("idle");
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  // Function to improve the prompt content
   const handleImprovePrompt = async () => {
     if (!formData.content.trim()) {
       alert("Please enter some content first before improving it.");
@@ -67,18 +59,17 @@ export function CreatePromptForm() {
     }
 
     setIsImproving(true);
-
     try {
-      const improvedContent = await improvePromptText(formData.content, 'text');
-      
+      const improvedContent = await improvePrompt(formData.content, "text");
       if (improvedContent && improvedContent !== formData.content) {
-        setFormData(prev => ({ ...prev, content: improvedContent }));
-        // Clear any existing content errors since we now have improved content
+        setFormData((prev) => ({ ...prev, content: improvedContent }));
         if (errors.content) {
-          setErrors(prev => ({ ...prev, content: null }));
+          setErrors((prev) => ({ ...prev, content: null }));
         }
       } else {
-        alert("Unable to improve the prompt. Please try again or modify it manually.");
+        alert(
+          "Unable to improve the prompt right now. Please try again or modify it manually."
+        );
       }
     } catch (error) {
       console.error("Error improving prompt:", error);
@@ -117,8 +108,8 @@ export function CreatePromptForm() {
       newErrors.content = "Content must be at least 10 characters";
     if (!formData.category) newErrors.category = "Category is required";
     if (!formData.price) newErrors.price = "Price is required";
-    if (isNaN(Number(formData.price)) || Number(formData.price) < 0) {
-      newErrors.price = "Price must be a positive number";
+    if (isNaN(Number(formData.price)) || Number(formData.price) <= 0) {
+      newErrors.price = "Price must be a positive XLM amount";
     }
     if (!formData.rating) newErrors.rating = "Rating is required";
     if (Number(formData.rating) < 1 || Number(formData.rating) > 5) {
@@ -129,154 +120,118 @@ export function CreatePromptForm() {
     return Object.keys(newErrors).length === 0;
   };
 
-  // Save to database after blockchain confirmation
-  const saveToDatabase = async () => {
-    setIsDatabaseSaving(true);
-    setTransactionStep('database');
-
-    try {
-      const response = await fetch("/api/prompts", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          image: formData.image,
-          title: formData.title,
-          content: formData.content,
-          category: formData.category,
-          price: Number(formData.price),
-          rating: Number(formData.rating),
-          walletAddress: address,
-          transactionHash: hash, // Include the blockchain transaction hash
-        }),
-      });
-
-      const data = await response.json();
-      console.log("API Response:", data);
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to save to database");
-      }
-
-      // Success! Reset form and show message
-      setFormData({
-        image: "",
-        title: "",
-        content: "",
-        category: "",
-        price: "0.001",
-        rating: "3",
-      });
-
-      setTransactionStep('complete');
-
-    } catch (error: any) {
-      console.error("Database save error:", error);
-      alert(`Blockchain transaction successful, but database save failed: ${error.message}`);
-    } finally {
-      setIsDatabaseSaving(false);
-      setIsSubmitting(false);
-      setSubmitted(false);
-    }
-  };
-
-  // Monitor blockchain transaction status
-  useEffect(() => {
-    if (isConfirmed && submitted) {
-      // Transaction confirmed on blockchain, now save to database
-      saveToDatabase();
-    }
-  }, [isConfirmed, submitted]);
-
-  // Handle contract or confirmation errors
-  useEffect(() => {
-    if (contractError || confirmError) {
-      console.error("Transaction error:", contractError || confirmError);
-      alert(`Transaction failed: ${(contractError || confirmError)?.message}`);
-      setIsSubmitting(false);
-      setSubmitted(false);
-      setTransactionStep('idle');
-    }
-  }, [contractError, confirmError]);
-
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!address) {
-      alert("Please connect your wallet before proceeding");
+      await connect();
       return;
     }
 
     if (!validateForm()) return;
 
     setIsSubmitting(true);
-    setTransactionStep('blockchain');
+    setTransactionStep("soroban");
+    setStatusMessage("Submitting create_prompt to Stellar Soroban...");
+    setTxHash(null);
 
     try {
-      // First, initiate blockchain transaction
-      writeContract({
-        address: contractAddress,
-        abi: ABI,
-        functionName: "createPrompt",
-        args: [formData.image, formData.title],
+      const chainResult = await createPromptOnChain({
+        creator: address,
+        metadataUri: formData.image,
+        title: formData.title,
+        category: formData.category,
+        isDemoMode,
       });
 
-      setSubmitted(true);
-    } catch (error: any) {
-      console.error("Error initiating blockchain transaction:", error);
-      alert(`Failed to initiate transaction: ${error.message}`);
+      setTxHash(chainResult.txHash);
+      setTransactionStep("database");
+      setStatusMessage("Saving prompt metadata...");
+
+      try {
+        const response = await fetch("/api/prompts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            image: formData.image,
+            title: formData.title,
+            content: formData.content,
+            category: formData.category,
+            price: Number(formData.price),
+            rating: Number(formData.rating),
+            walletAddress: address,
+            transactionHash: chainResult.txHash,
+          }),
+        });
+        if (!response.ok) {
+          console.warn("Optional MongoDB index save skipped");
+        }
+      } catch {
+        // On-chain registration succeeded even if local MongoDB is not running
+      }
+
+      setFormData({
+        image: "",
+        title: "",
+        content: "",
+        category: "",
+        price: "15",
+        rating: "5",
+      });
+      setTransactionStep("complete");
+      setStatusMessage(
+        chainResult.simulated
+          ? "Prompt created in Stellar Testnet Demo Mode!"
+          : "Prompt registered on Stellar Soroban!"
+      );
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Transaction failed";
+      console.error("Error creating prompt:", error);
+      setTransactionStep("error");
+      setStatusMessage(`Failed: ${message}`);
+    } finally {
       setIsSubmitting(false);
-      setTransactionStep('idle');
     }
   };
-
-  // Get current status message
-  const getStatusMessage = () => {
-    switch (transactionStep) {
-      case 'blockchain':
-        return isContractPending
-          ? "Waiting for approval..."
-          : isConfirming
-            ? "Confirming transaction..."
-            : "Processing...";
-      case 'database':
-        return "Saving prompt...";
-      case 'complete':
-        return "Prompt created successfully!";
-      default:
-        return isSubmitting ? "Processing..." : "Create Prompt";
-    }
-  };
-
-  const isProcessing = isSubmitting || isContractPending || isConfirming || isDatabaseSaving;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Transaction Status */}
-      {transactionStep !== 'idle' && (
-        <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-sm text-blue-800">
-            {getStatusMessage()}
-          </p>
-          {hash && (
-            <p className="text-xs text-blue-600 mt-1">
-              Transaction Hash: {hash}
-            </p>
+      {transactionStep !== "idle" && statusMessage && (
+        <div
+          className={`p-4 rounded-lg border ${
+            transactionStep === "error"
+              ? "bg-red-950/40 border-red-800 text-red-200"
+              : "bg-purple-950/40 border-purple-800 text-purple-200"
+          }`}
+        >
+          <p className="text-sm">{statusMessage}</p>
+          {txHash && (
+            <a
+              href={getTxExplorerUrl(txHash, network)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs text-purple-400 hover:text-purple-200 mt-1"
+            >
+              <span>
+                Tx: {txHash.slice(0, 12)}...{txHash.slice(-8)}
+              </span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
           )}
         </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-2">
-          <label className="text-sm font-medium">Image URL</label>
+          <label className="text-sm font-medium">Image / Metadata URI</label>
           <Input
-            placeholder="Enter image URL"
+            placeholder="https://... or ipfs://..."
             name="image"
             value={formData.image}
             onChange={handleChange}
             className={`${errors.image ? "border-red-500" : "border-purple-400"} bg-gray-900/60 border-gray-800 text-foreground placeholder:text-gray-500`}
-            disabled={isProcessing}
+            disabled={isSubmitting}
           />
           {errors.image && (
             <p className="text-sm text-red-500 flex items-center gap-1">
@@ -294,7 +249,7 @@ export function CreatePromptForm() {
             value={formData.title}
             onChange={handleChange}
             className={`${errors.title ? "border-red-500" : "border-purple-400"} bg-gray-900/60 border-gray-800 text-foreground placeholder:text-gray-500`}
-            disabled={isProcessing}
+            disabled={isSubmitting}
           />
           {errors.title && (
             <p className="text-sm text-red-500 flex items-center gap-1">
@@ -313,8 +268,8 @@ export function CreatePromptForm() {
             variant="outline"
             size="sm"
             onClick={handleImprovePrompt}
-            disabled={isProcessing || isImproving || !formData.content.trim()}
-            className="flex items-center gap-2 text-purple-600 border-purple-300 hover:bg-purple-50"
+            disabled={isSubmitting || isImproving || !formData.content.trim()}
+            className="flex items-center gap-2 text-purple-300 border-purple-700 hover:bg-purple-950"
           >
             {isImproving ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -331,7 +286,7 @@ export function CreatePromptForm() {
           onChange={handleChange}
           className={`${errors.content ? "border-red-500" : "border-purple-400"} bg-gray-900/60 border-gray-800 text-foreground placeholder:text-gray-500`}
           rows={4}
-          disabled={isProcessing}
+          disabled={isSubmitting}
         />
         {errors.content && (
           <p className="text-sm text-red-500 flex items-center gap-1">
@@ -340,7 +295,8 @@ export function CreatePromptForm() {
           </p>
         )}
         <p className="text-xs text-gray-500">
-          Use the \"Improve Prompt\" button to enhance your content with AI suggestions.
+          Use &ldquo;Improve Prompt&rdquo; to refine your prompt with AI before
+          minting on Stellar Soroban.
         </p>
       </div>
 
@@ -350,7 +306,7 @@ export function CreatePromptForm() {
           <Select
             value={formData.category}
             onValueChange={handleCategoryChange}
-            disabled={isProcessing}
+            disabled={isSubmitting}
           >
             <SelectTrigger
               className={`${errors.category ? "border-red-500" : "border-purple-400"} bg-gray-900/60 border-gray-800 text-foreground`}
@@ -375,20 +331,20 @@ export function CreatePromptForm() {
         </div>
 
         <div className="space-y-2">
-          <label className="text-sm font-medium">Price (AVAX)</label>
+          <label className="text-sm font-medium">Price (XLM)</label>
           <div className="relative">
-            <DollarSign className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Coins className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               type="number"
-              placeholder="0.00"
+              placeholder="15"
               name="price"
               value={formData.price}
               onChange={handleChange}
-              step="1"
-              min={0.0001}
-              max={1000}
+              step="0.1"
+              min={0.1}
+              max={100000}
               className={`pl-9 ${errors.price ? "border-red-500" : "border-purple-400"} bg-gray-900/60 border-gray-800 text-foreground placeholder:text-gray-500`}
-              disabled={isProcessing}
+              disabled={isSubmitting}
             />
           </div>
           {errors.price && (
@@ -401,17 +357,17 @@ export function CreatePromptForm() {
       </div>
 
       <div className="space-y-2">
-        <label className="text-sm font-medium">Rating (1-5)</label>
+        <label className="text-sm font-medium">Quality Rating (1-5)</label>
         <Input
           type="number"
-          placeholder="1"
+          placeholder="5"
           name="rating"
           value={formData.rating}
           onChange={handleChange}
           min="1"
           max="5"
           className={`${errors.rating ? "border-red-500" : "border-purple-400"} bg-gray-900/60 border-gray-800 text-foreground placeholder:text-gray-500`}
-          disabled={isProcessing}
+          disabled={isSubmitting}
         />
         {errors.rating && (
           <p className="text-sm text-red-500 flex items-center gap-1">
@@ -421,8 +377,13 @@ export function CreatePromptForm() {
         )}
       </div>
 
-      <Button type="submit" className="w-full" disabled={isProcessing}>
-        {getStatusMessage()}
+      <Button type="submit" className="w-full" disabled={isSubmitting}>
+        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {!address
+          ? "Connect Stellar Wallet to Create Prompt"
+          : isSubmitting
+            ? "Creating on Stellar Soroban..."
+            : "Create Prompt on Stellar"}
       </Button>
     </form>
   );

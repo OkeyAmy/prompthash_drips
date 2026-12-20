@@ -8,24 +8,24 @@ export default function FaqSection() {
 
 	const faqs = [
 		{
-			question: "What is PromptHub?",
+			question: "What is PromptHash?",
 			answer:
-				"PromptHub is an AI prompt marketplace where creators can sell their prompts and users can discover high-quality prompts for various AI models. Our platform supports prompts for text generation, image creation, code assistance, and more.",
+				"PromptHash is a Stellar-native AI prompt marketplace where creators register and monetize prompts via Soroban smart contracts and users discover high-quality prompts for text, image, and code generation.",
 		},
 		{
-			question: "How do I sell my prompts on PromptHub?",
+			question: "How do I sell my prompts on PromptHash?",
 			answer:
-				"To sell prompts on PromptHub, create an account, verify your identity, and submit your prompts for review. Once approved, your prompts will be listed on the marketplace, and you'll earn revenue whenever someone purchases them.",
+				"Connect your Stellar Freighter wallet, create a prompt on the Sell page, and list it in XLM on the PromptHash Soroban smart contract. When someone purchases your prompt, 99% settles directly to your Stellar account.",
 		},
 		{
 			question: "What payment methods do you accept?",
 			answer:
-				"We accept various payment methods including credit/debit cards, PayPal, and cryptocurrency (Atom, ETH, and BTC). All transactions are secure and encrypted.",
+				"All prompt purchases settle natively on Stellar via SEP-41 tokens (XLM and Stellar USDC) with near-instant finality (~5 seconds) and sub-cent transaction fees.",
 		},
 		{
-			question: "How does the hackathon work?",
+			question: "How does the Stellar Wave Program integration work?",
 			answer:
-				"Our hackathon is a time-limited competition where participants create innovative AI prompts or applications using our platform. Submissions are judged based on creativity, utility, and technical implementation. Winners receive prizes and recognition in the PromptHub community.",
+				"PromptHash is built as an open-source Stellar ecosystem project with Soroban smart contracts, transparent on-chain fee splits, and community-driven governance.",
 		},
 		{
 			question: "Can I request a custom prompt?",

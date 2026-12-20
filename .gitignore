@@ -24,7 +24,12 @@ yarn-error.log*
 
 # env files
 .env*
+!.env.example
 env
+
+# soroban / rust
+stellar/target/
+test_snapshots/
 
 # vercel
 .vercel
@@ -55,4 +60,7 @@ rad.json
 #License-file
 *.flf
 #Test results file
-TestResults.xml
+TestResults.xmlnode_modules
+stellar/target
+.env.local
+.env

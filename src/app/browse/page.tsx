@@ -16,17 +16,15 @@ import { Badge } from "@/components/ui/badge";
 import {
   StarIcon,
   Filter,
-  ArrowRight,
   Search,
   Eye,
   ShoppingCart,
   Loader2,
+  ExternalLink,
 } from "lucide-react";
 import { useState, useEffect } from "react";
-import { useAccount, useWaitForTransactionReceipt } from "wagmi";
-import { useWriteContract } from "wagmi";
-import { contractAddress, ABI } from "@/web3/PromptHash";
-import { ethers } from "ethers";
+import { useStellarWallet } from "@/components/StellarProvider";
+import { buyPromptOnChain, getTxExplorerUrl } from "@/lib/stellar";
 
 interface Prompt {
   _id: string;
@@ -44,75 +42,97 @@ interface Prompt {
   createdAt: string;
 }
 
+const FALLBACK_PROMPTS: Prompt[] = [
+  {
+    _id: "sample-1",
+    title: "Soroban Smart Contract Security Auditor",
+    content:
+      "Analyze Rust Soroban smart contracts for authorization gaps, storage TTL issues, integer overflows, and SEP-41 token edge cases.",
+    price: 25,
+    category: "Programming",
+    image: "/browse/code-snippet.png",
+    rating: 4.9,
+    owner: {
+      username: "soroban_dev.xlm",
+      walletAddress:
+        "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    },
+    promptTokenId: 1,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    _id: "sample-2",
+    title: "High-Converting SaaS Launch Copywriter",
+    content:
+      "Generate hero sections, feature breakdowns, and launch threads tailored for Web3 and developer tools with crisp value propositions.",
+    price: 15,
+    category: "Marketing",
+    image: "/browse/ad-copy.png",
+    rating: 4.8,
+    owner: {
+      username: "growth_craft.xlm",
+      walletAddress:
+        "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+    },
+    promptTokenId: 2,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    _id: "sample-3",
+    title: "Cinematic Sci-Fi Worldbuilding Engine",
+    content:
+      "Construct rich orbital habitats, faction histories, and character arcs with consistent lore rules and visual scene prompts.",
+    price: 12,
+    category: "Creative Writing",
+    image: "/browse/creative-story.png",
+    rating: 4.7,
+    owner: {
+      username: "nova_scribe.xlm",
+      walletAddress:
+        "GDQP2KPQGKIHYJGXNUIYOMHARUARCA7DJT5FO2FFOOKY3B2WSQHG4W37",
+    },
+    promptTokenId: 3,
+    createdAt: new Date().toISOString(),
+  },
+];
+
 export default function BrowsePage() {
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [priceRange, setPriceRange] = useState([0, 1]);
+  const [priceRange, setPriceRange] = useState([0, 100]);
   const [selectedPrompt, setSelectedPrompt] = useState<Prompt | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [sortBy, setSortBy] = useState("recent");
   const [buyingPromptId, setBuyingPromptId] = useState<number | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [txStatus, setTxStatus] = useState<string | null>(null);
+  const [lastTxHash, setLastTxHash] = useState<string | null>(null);
 
-  const { address } = useAccount();
-  const {
-    data: hash,
-    isPending: isContractPending,
-    writeContract,
-    error: contractError,
-  } = useWriteContract();
-
-  // Wait for transaction confirmation
-  const {
-    isLoading: isConfirming,
-    isSuccess: isConfirmed,
-    error: confirmError,
-  } = useWaitForTransactionReceipt({
-    hash,
-  });
+  const { address, isDemoMode, network, connect } = useStellarWallet();
 
   useEffect(() => {
     fetchPrompts();
   }, []);
 
-  // Handle successful transaction
-  useEffect(() => {
-    if (isConfirmed && buyingPromptId) {
-      alert(`Prompt ${buyingPromptId} purchased successfully!`);
-      setBuyingPromptId(null);
-      setIsSubmitting(false);
-      closeModal();
-      // Optionally refresh the prompts list
-      fetchPrompts();
-    }
-  }, [isConfirmed, buyingPromptId]);
-
-  // Handle transaction errors
-  useEffect(() => {
-    if (contractError || confirmError) {
-      console.error("Transaction error:", contractError || confirmError);
-      alert(`Transaction failed: ${(contractError || confirmError)?.message}`);
-      setIsSubmitting(false);
-      setBuyingPromptId(null);
-    }
-  }, [contractError, confirmError]);
-
   const fetchPrompts = async () => {
     try {
       setIsLoading(true);
+      setError(null);
       const response = await fetch("/api/prompts");
-      const data = await response.json();
-
       if (!response.ok) {
-        throw new Error(data.error || "Failed to fetch prompts");
+        setPrompts(FALLBACK_PROMPTS);
+        return;
       }
-
-      setPrompts(data);
-    } catch (error: any) {
-      console.error("Error fetching prompts:", error);
-      setError(error.message);
+      const data = await response.json();
+      if (Array.isArray(data) && data.length > 0) {
+        setPrompts(data);
+      } else {
+        setPrompts(FALLBACK_PROMPTS);
+      }
+    } catch {
+      setPrompts(FALLBACK_PROMPTS);
     } finally {
       setIsLoading(false);
     }
@@ -120,94 +140,90 @@ export default function BrowsePage() {
 
   const buyPrompt = async (prompt: Prompt) => {
     if (!address) {
-      alert("Please connect your wallet before proceeding");
+      await connect();
       return;
     }
 
     if (!prompt.promptTokenId) {
-      alert("Invalid prompt token ID");
+      alert("Invalid prompt ID");
       return;
     }
 
-    // Check if user is trying to buy their own prompt
     if (prompt.owner.walletAddress.toLowerCase() === address.toLowerCase()) {
       alert("You cannot buy your own prompt");
       return;
     }
 
-    setIsSubmitting(true);
     setBuyingPromptId(prompt.promptTokenId);
+    setTxStatus("Submitting Soroban buy_prompt transaction...");
+    setLastTxHash(null);
 
     try {
-      // Convert price to wei (the value to send with the transaction)
-      const priceInWei = ethers.parseEther((prompt.price*1.2).toString());
-
-      // Buy the prompt - this is a payable function
-      writeContract({
-        address: contractAddress,
-        abi: ABI,
-        functionName: "buyPrompt",
-        args: [prompt.promptTokenId],
-        value: priceInWei, // Send the exact price as value
+      const result = await buyPromptOnChain({
+        buyer: address,
+        promptId: prompt.promptTokenId,
+        isDemoMode,
       });
 
-    } catch (error: any) {
-      console.error("Error buying prompt:", error);
-      alert(`Failed to initiate transaction: ${error.message}`);
-      setIsSubmitting(false);
+      setLastTxHash(result.txHash);
+      setTxStatus(
+        result.simulated
+          ? "Simulated Stellar Testnet settlement complete (Demo Mode)."
+          : "Prompt purchased on Stellar Soroban!"
+      );
+
+      setTimeout(() => {
+        setBuyingPromptId(null);
+      }, 1500);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Failed to purchase prompt";
+      console.error("Error buying prompt:", err);
+      setTxStatus(`Transaction failed: ${message}`);
       setBuyingPromptId(null);
     }
   };
 
   const openModal = (prompt: Prompt) => {
     setSelectedPrompt(prompt);
+    setTxStatus(null);
+    setLastTxHash(null);
     setIsModalOpen(true);
   };
 
   const closeModal = () => {
     setIsModalOpen(false);
     setSelectedPrompt(null);
+    setTxStatus(null);
+    setLastTxHash(null);
   };
 
-  const getBuyButtonText = (promptTokenId: number) => {
-    if (buyingPromptId === promptTokenId) {
-      if (isContractPending) return "Confirming...";
-      if (isConfirming) return "Processing...";
-    }
-    return "Buy Now";
-  };
-
-  const isBuyButtonDisabled = (prompt: Prompt) => {
-    return (
-      (isSubmitting && buyingPromptId === prompt.promptTokenId) ||
-      (address && prompt.owner.walletAddress.toLowerCase() === address.toLowerCase())
+  const isOwnPrompt = (prompt: Prompt) =>
+    Boolean(
+      address &&
+        prompt.owner.walletAddress.toLowerCase() === address.toLowerCase()
     );
-  };
 
-  const getBuyButtonVariant = (prompt: Prompt) => {
-    if (address && prompt.owner.walletAddress.toLowerCase() === address.toLowerCase()) {
-      return "outline";
-    }
-    return "default";
-  };
+  const filteredPrompts = prompts
+    .filter((prompt) => {
+      const matchesSearch =
+        prompt.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        prompt.content.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory =
+        !selectedCategory ||
+        selectedCategory === "all" ||
+        prompt.category === selectedCategory;
+      const matchesPrice =
+        prompt.price >= priceRange[0] && prompt.price <= priceRange[1];
 
-  const getBuyButtonLabel = (prompt: Prompt) => {
-    if (!address) return "Connect Wallet";
-    if (address && prompt.owner.walletAddress.toLowerCase() === address.toLowerCase()) {
-      return "Your Prompt";
-    }
-    return getBuyButtonText(prompt.promptTokenId);
-  };
-
-  // Filter prompts based on search and category
-  const filteredPrompts = prompts.filter((prompt) => {
-    const matchesSearch = prompt.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      prompt.content.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = !selectedCategory || prompt.category === selectedCategory;
-    const matchesPrice = prompt.price >= priceRange[0] && prompt.price <= priceRange[1];
-
-    return matchesSearch && matchesCategory && matchesPrice;
-  });
+      return matchesSearch && matchesCategory && matchesPrice;
+    })
+    .sort((a, b) => {
+      if (sortBy === "price-low") return a.price - b.price;
+      if (sortBy === "price-high") return b.price - a.price;
+      if (sortBy === "popular") return b.rating - a.rating;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-950 text-foreground">
@@ -230,47 +246,49 @@ export default function BrowsePage() {
                   <SelectTrigger className="bg-gray-900/60 border-gray-800 text-white">
                     <SelectValue placeholder="All Categories" />
                   </SelectTrigger>
-                                     <SelectContent className="bg-gray-900 border-gray-800 text-white">
-                     <SelectItem value="all">All Categories</SelectItem>
-                     <SelectItem value="Creative Writing">Creative Writing</SelectItem>
-                     <SelectItem value="Programming">Programming</SelectItem>
-                     <SelectItem value="Marketing">Marketing</SelectItem>
-                     <SelectItem value="Music">Music</SelectItem>
-                     <SelectItem value="Gaming">Gaming</SelectItem>
-                     <SelectItem value="Other">Other</SelectItem>
-                   </SelectContent>
+                  <SelectContent className="bg-gray-900 border-gray-800 text-white">
+                    <SelectItem value="all">All Categories</SelectItem>
+                    <SelectItem value="Creative Writing">
+                      Creative Writing
+                    </SelectItem>
+                    <SelectItem value="Programming">Programming</SelectItem>
+                    <SelectItem value="Marketing">Marketing</SelectItem>
+                    <SelectItem value="Music">Music</SelectItem>
+                    <SelectItem value="Gaming">Gaming</SelectItem>
+                    <SelectItem value="Other">Other</SelectItem>
+                  </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium">Price Range (AVAX)</label>
+                <label className="text-sm font-medium">Price Range (XLM)</label>
                 <Slider
                   value={priceRange}
                   onValueChange={setPriceRange}
                   max={100}
                   step={1}
                 />
-                                  <div className="flex justify-between text-sm text-gray-400">
-                    <span>{priceRange[0]} AVAX</span>
-                    <span>{priceRange[1]} AVAX</span>
-                  </div>
+                <div className="flex justify-between text-sm text-gray-400">
+                  <span>{priceRange[0]} XLM</span>
+                  <span>{priceRange[1]} XLM</span>
+                </div>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Sort By</label>
-                                 <Select defaultValue="recent">
-                   <SelectTrigger className="bg-gray-900/60 border-gray-800 text-white">
-                     <SelectValue />
-                   </SelectTrigger>
-                   <SelectContent className="bg-gray-900 border-gray-800 text-white">
-                     <SelectItem value="recent">Most Recent</SelectItem>
-                     <SelectItem value="popular">Most Popular</SelectItem>
-                     <SelectItem value="price-low">
-                       Price: Low to High
-                     </SelectItem>
-                     <SelectItem value="price-high">
-                       Price: High to Low
-                     </SelectItem>
-                   </SelectContent>
-                 </Select>
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger className="bg-gray-900/60 border-gray-800 text-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-gray-900 border-gray-800 text-white">
+                    <SelectItem value="recent">Most Recent</SelectItem>
+                    <SelectItem value="popular">Most Popular</SelectItem>
+                    <SelectItem value="price-low">
+                      Price: Low to High
+                    </SelectItem>
+                    <SelectItem value="price-high">
+                      Price: High to Low
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </aside>
@@ -316,8 +334,8 @@ export default function BrowsePage() {
                       <Badge className="absolute top-2 right-2">
                         {prompt.category}
                       </Badge>
-                      {address && prompt.owner.walletAddress.toLowerCase() === address.toLowerCase() && (
-                        <Badge className="absolute top-2 left-2 bg-green-500">
+                      {isOwnPrompt(prompt) && (
+                        <Badge className="absolute top-2 left-2 bg-green-600">
                           Your Prompt
                         </Badge>
                       )}
@@ -339,9 +357,12 @@ export default function BrowsePage() {
                     </CardContent>
                     <CardFooter className="p-4 pt-0 flex justify-between items-center">
                       <span className="text-lg font-bold">
-                        {prompt.price} AVAX
+                        {prompt.price} XLM
                       </span>
-                      <Button className="bg-primary hover:bg-primary/90" onClick={() => openModal(prompt)}>
+                      <Button
+                        className="bg-primary hover:bg-primary/90"
+                        onClick={() => openModal(prompt)}
+                      >
                         <Eye className="mr-2 h-4 w-4" />
                         View Details
                       </Button>
@@ -363,6 +384,7 @@ export default function BrowsePage() {
                   <button
                     onClick={closeModal}
                     className="text-muted-foreground hover:text-foreground"
+                    aria-label="Close modal"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
@@ -389,9 +411,11 @@ export default function BrowsePage() {
                   />
                 </div>
 
-                                  <div className="flex items-center justify-between mb-4">
-                    <Badge className="bg-black/60 text-white">{selectedPrompt.category}</Badge>
-                    <div className="flex items-center gap-1 text-yellow-500">
+                <div className="flex items-center justify-between mb-4">
+                  <Badge className="bg-black/60 text-white">
+                    {selectedPrompt.category}
+                  </Badge>
+                  <div className="flex items-center gap-1 text-yellow-500">
                     <StarIcon className="h-4 w-4 fill-current" />
                     <span>{selectedPrompt.rating}</span>
                   </div>
@@ -404,47 +428,65 @@ export default function BrowsePage() {
                   </p>
                 </div>
 
-                                  <div className="mb-6">
-                    <h3 className="text-lg font-semibold mb-2">Seller</h3>
-                    <div className="flex items-center gap-2">
-                      <div className="w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-semibold">
-                        {selectedPrompt.owner.username.charAt(0)}
-                      </div>
-                      <span>{selectedPrompt.owner.username}</span>
+                <div className="mb-6">
+                  <h3 className="text-lg font-semibold mb-2">Seller</h3>
+                  <div className="flex items-center gap-2">
+                    <div className="w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-semibold">
+                      {selectedPrompt.owner.username.charAt(0).toUpperCase()}
                     </div>
+                    <span>{selectedPrompt.owner.username}</span>
                   </div>
+                </div>
 
-                {/* Transaction Status */}
-                {buyingPromptId === selectedPrompt.promptTokenId && (
-                  <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                    <p className="text-sm text-blue-800">
-                      {isContractPending && "Waiting for wallet confirmation..."}
-                      {isConfirming && "Processing purchase on blockchain..."}
-                    </p>
-                    {hash && (
-                      <p className="text-xs text-blue-600 mt-1">
-                        Transaction Hash: {hash}
-                      </p>
+                {txStatus && (
+                  <div className="mb-6 p-4 bg-purple-950/40 border border-purple-800/60 rounded-lg space-y-1">
+                    <p className="text-sm text-purple-200">{txStatus}</p>
+                    {lastTxHash && (
+                      <a
+                        href={getTxExplorerUrl(lastTxHash, network)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-purple-400 hover:text-purple-200"
+                      >
+                        <span>
+                          Tx: {lastTxHash.slice(0, 12)}...{lastTxHash.slice(-8)}
+                        </span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
                     )}
                   </div>
                 )}
 
                 <div className="flex justify-between items-center">
-                  <span className="text-2xl font-bold">
-                    {selectedPrompt.price} AVAX
-                  </span>
+                  <div>
+                    <span className="text-2xl font-bold">
+                      {selectedPrompt.price} XLM
+                    </span>
+                    <p className="text-xs text-gray-400">
+                      99% to creator • 1% Soroban protocol fee
+                    </p>
+                  </div>
                   <Button
                     size="lg"
                     className="bg-primary hover:bg-primary/90"
                     onClick={() => buyPrompt(selectedPrompt)}
-                    disabled={isBuyButtonDisabled(selectedPrompt)}
-                    variant={getBuyButtonVariant(selectedPrompt)}
+                    disabled={
+                      buyingPromptId === selectedPrompt.promptTokenId ||
+                      isOwnPrompt(selectedPrompt)
+                    }
+                    variant={isOwnPrompt(selectedPrompt) ? "outline" : "default"}
                   >
-                    {isBuyButtonDisabled(selectedPrompt) && isSubmitting && (
+                    {buyingPromptId === selectedPrompt.promptTokenId && (
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
                     )}
                     <ShoppingCart className="mr-2 h-4 w-4" />
-                    {getBuyButtonLabel(selectedPrompt)}
+                    {!address
+                      ? "Connect Wallet"
+                      : isOwnPrompt(selectedPrompt)
+                        ? "Your Prompt"
+                        : buyingPromptId === selectedPrompt.promptTokenId
+                          ? "Settling on Stellar..."
+                          : "Buy with XLM"}
                   </Button>
                 </div>
               </div>
