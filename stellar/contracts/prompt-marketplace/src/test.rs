@@ -55,18 +55,21 @@ fn test_create_get_and_list_prompts() {
         &String::from_str(&env, "ipfs://QmPrompt1"),
         &String::from_str(&env, "Rust Soroban Auditor"),
         &String::from_str(&env, "Programming"),
+        &500,
     );
     let id2 = client.create_prompt(
         &creator,
         &String::from_str(&env, "ipfs://QmPrompt2"),
         &String::from_str(&env, "Stellar Growth Copy"),
         &String::from_str(&env, "Marketing"),
+        &250,
     );
     let id3 = client.create_prompt(
         &creator,
         &String::from_str(&env, "ipfs://QmPrompt3"),
         &String::from_str(&env, "Sci-Fi Worldbuilder"),
         &String::from_str(&env, "Creative Writing"),
+        &0,
     );
 
     assert_eq!(id1, 1);
@@ -111,6 +114,7 @@ fn test_list_and_buy_prompt_splits_1_percent_fee() {
         &String::from_str(&env, "ipfs://QmStellarPrompt"),
         &String::from_str(&env, "DeFi Strategy Synthesizer"),
         &String::from_str(&env, "Programming"),
+        &1_000, // 10% secondary royalty; primary sale should pay 0 secondary royalty
     );
 
     // List for 50 XLM (500_000_000 stroops)
@@ -157,6 +161,7 @@ fn test_secondary_resale_and_fee_update() {
         &String::from_str(&env, "ipfs://QmResale"),
         &String::from_str(&env, "Visual Storyboard"),
         &String::from_str(&env, "Creative Writing"),
+        &0,
     );
 
     client.list_prompt(&creator, &prompt_id, &100_000_000, &asset_id);
@@ -189,6 +194,7 @@ fn test_error_conditions() {
             &String::from_str(&env, ""),
             &String::from_str(&env, "Title"),
             &String::from_str(&env, "Other"),
+            &0,
         )
         .is_err());
 
@@ -197,6 +203,7 @@ fn test_error_conditions() {
         &String::from_str(&env, "ipfs://QmValid"),
         &String::from_str(&env, "Valid Prompt"),
         &String::from_str(&env, "Other"),
+        &0,
     );
 
     // Buying unlisted prompt fails
@@ -219,4 +226,61 @@ fn test_error_conditions() {
     // Unlist works and prevents subsequent buy
     client.unlist_prompt(&creator, &id);
     assert!(client.try_buy_prompt(&stranger, &id).is_err());
+}
+
+#[test]
+fn test_secondary_resale_creator_royalties_and_cap() {
+    let (env, client, _admin, fee_collector, asset_id) = setup_marketplace();
+    let creator = Address::generate(&env);
+    let buyer1 = Address::generate(&env);
+    let buyer2 = Address::generate(&env);
+
+    // Cap enforcement: > 2_000 bps (20%) rejected, == 2_000 bps allowed
+    assert_eq!(
+        client.try_create_prompt(
+            &creator,
+            &String::from_str(&env, "ipfs://QmOverCap"),
+            &String::from_str(&env, "Over Cap"),
+            &String::from_str(&env, "Programming"),
+            &(MAX_ROYALTY_BPS + 1),
+        ),
+        Err(Ok(MarketplaceError::InvalidRoyaltyBps))
+    );
+    let max_id = client.create_prompt(
+        &creator,
+        &String::from_str(&env, "ipfs://QmMaxCap"),
+        &String::from_str(&env, "Max Cap"),
+        &String::from_str(&env, "Programming"),
+        &MAX_ROYALTY_BPS,
+    );
+    assert_eq!(client.get_prompt(&max_id).royalty_bps, MAX_ROYALTY_BPS);
+
+    // Create prompt with 10% (1_000 bps) creator royalty
+    let sac_admin = StellarAssetClient::new(&env, &asset_id);
+    let token_client = TokenClient::new(&env, &asset_id);
+    sac_admin.mint(&buyer1, &100_000_000);
+    sac_admin.mint(&buyer2, &200_000_000);
+
+    let prompt_id = client.create_prompt(
+        &creator,
+        &String::from_str(&env, "ipfs://QmRoyalty10"),
+        &String::from_str(&env, "Royalty Prompt"),
+        &String::from_str(&env, "Programming"),
+        &1_000,
+    );
+    // Primary sale (100_000_000 stroops): creator == seller -> 99% seller payout, 1% platform, 0 secondary royalty
+    client.list_prompt(&creator, &prompt_id, &100_000_000, &asset_id);
+    client.buy_prompt(&buyer1, &prompt_id);
+    assert_eq!(token_client.balance(&creator), 99_000_000);
+    assert_eq!(token_client.balance(&fee_collector), 1_000_000);
+
+    // Secondary resale by buyer1 for 200_000_000 stroops:
+    // 1% platform = 2_000_000, 10% creator royalty = 20_000_000, 89% seller payout = 178_000_000
+    client.list_prompt(&buyer1, &prompt_id, &200_000_000, &asset_id);
+    client.buy_prompt(&buyer2, &prompt_id);
+    assert!(!env.events().all().is_empty());
+    assert_eq!(token_client.balance(&buyer1), 178_000_000);
+    assert_eq!(token_client.balance(&creator), 99_000_000 + 20_000_000);
+    assert_eq!(token_client.balance(&fee_collector), 1_000_000 + 2_000_000);
+    assert_eq!(token_client.balance(&buyer2), 0);
 }
