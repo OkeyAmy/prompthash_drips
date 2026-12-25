@@ -6,6 +6,7 @@ use soroban_sdk::{
 };
 
 const MAX_FEE_BPS: u32 = 1_000; // 10% hard cap
+pub const MAX_ROYALTY_BPS: u32 = 2_000; // 20% hard cap
 const BPS_DENOMINATOR: i128 = 10_000;
 const MAX_PAGE_LIMIT: u32 = 50;
 
@@ -23,6 +24,7 @@ pub enum MarketplaceError {
     NotListed = 8,
     CannotBuyOwnPrompt = 9,
     MissingAsset = 10,
+    InvalidRoyaltyBps = 11,
 }
 
 #[contracttype]
@@ -47,6 +49,7 @@ pub struct PromptRecord {
     pub asset: Option<Address>,
     pub listed: bool,
     pub sales_count: u32,
+    pub royalty_bps: u32,
 }
 
 #[contractevent]
@@ -86,6 +89,7 @@ pub struct PromptSoldEvent {
     pub buyer: Address,
     pub price_stroops: i128,
     pub platform_fee_stroops: i128,
+    pub creator_royalty_stroops: i128,
     pub asset: Address,
 }
 
@@ -163,11 +167,15 @@ impl PromptMarketplaceContract {
         metadata_uri: String,
         title: String,
         category: String,
+        royalty_bps: u32,
     ) -> Result<u64, MarketplaceError> {
         creator.require_auth();
 
         if metadata_uri.len() == 0 || title.len() == 0 || category.len() == 0 {
             return Err(MarketplaceError::EmptyField);
+        }
+        if royalty_bps > MAX_ROYALTY_BPS {
+            return Err(MarketplaceError::InvalidRoyaltyBps);
         }
 
         let mut config = Self::read_config(&env)?;
@@ -186,6 +194,7 @@ impl PromptMarketplaceContract {
             asset: None,
             listed: false,
             sales_count: 0,
+            royalty_bps,
         };
 
         env.storage()
@@ -292,11 +301,19 @@ impl PromptMarketplaceContract {
         let seller = prompt.owner.clone();
         let price = prompt.price_stroops;
         let platform_fee = (price * i128::from(config.fee_bps)) / BPS_DENOMINATOR;
-        let seller_payout = price - platform_fee;
+        let creator_royalty = if seller != prompt.creator && prompt.royalty_bps > 0 {
+            (price * i128::from(prompt.royalty_bps)) / BPS_DENOMINATOR
+        } else {
+            0
+        };
+        let seller_payout = price - platform_fee - creator_royalty;
 
         let token_client = token::Client::new(&env, &asset);
         if seller_payout > 0 {
             token_client.transfer(&buyer, &seller, &seller_payout);
+        }
+        if creator_royalty > 0 {
+            token_client.transfer(&buyer, &prompt.creator, &creator_royalty);
         }
         if platform_fee > 0 {
             token_client.transfer(&buyer, &config.fee_collector, &platform_fee);
@@ -316,6 +333,7 @@ impl PromptMarketplaceContract {
             buyer,
             price_stroops: price,
             platform_fee_stroops: platform_fee,
+            creator_royalty_stroops: creator_royalty,
             asset,
         }
         .publish(&env);

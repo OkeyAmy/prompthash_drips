@@ -26,6 +26,7 @@ export interface OnChainPrompt {
   asset: string | null;
   listed: boolean;
   salesCount: number;
+  royaltyBps: number;
 }
 
 export interface SorobanTxResult {
@@ -139,8 +140,13 @@ export async function createPromptOnChain(params: {
   metadataUri: string;
   title: string;
   category: string;
+  royaltyBps?: number;
   isDemoMode: boolean;
 }): Promise<SorobanTxResult> {
+  const royaltyBps = params.royaltyBps ?? 0;
+  if (royaltyBps < 0 || royaltyBps > 2000) {
+    throw new Error("royaltyBps must be between 0 and 2000");
+  }
   const contractId = getMarketplaceContractId();
   if (params.isDemoMode || !contractId) {
     return submitSorobanOperation({
@@ -156,7 +162,8 @@ export async function createPromptOnChain(params: {
     new Address(params.creator).toScVal(),
     nativeToScVal(params.metadataUri, { type: "string" }),
     nativeToScVal(params.title, { type: "string" }),
-    nativeToScVal(params.category, { type: "string" })
+    nativeToScVal(params.category, { type: "string" }),
+    nativeToScVal(royaltyBps, { type: "u32" })
   );
 
   return submitSorobanOperation({
@@ -276,6 +283,7 @@ export async function fetchPromptsOnChain(
       asset: item.asset ? String(item.asset) : null,
       listed: Boolean(item.listed),
       salesCount: Number(item.sales_count ?? 0),
+      royaltyBps: Number(item.royalty_bps ?? 0),
     }));
   } catch {
     return [];
